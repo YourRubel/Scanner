@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>স্মার্ট ডকুমেন্ট স্ক্যানার</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f7f5;--card:#fff;--ink:#14201c;--mute:#5b6b65;--line:#d9e2de;--brand:#0f5c4a;--brand-ink:#fff;--warn:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1512;--card:#17211d;--ink:#e8f0ec;--mute:#92a39c;--line:#2a3a34;--brand:#3bb394;--brand-ink:#04140e;--warn:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hind Siliguri",system-ui,sans-serif;line-height:1.6}
+.wrap{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:1.5rem;margin:8px 0 2px}
+.sub{color:var(--mute);margin:0 0 16px;font-size:.95rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+button,select,input{font:inherit}
+button{background:var(--brand);color:var(--brand-ink);border:0;border-radius:8px;padding:10px 16px;cursor:pointer;font-weight:500}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+input[type=password],input[type=text],select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{flex:1}
+.tabs button:not(.on){background:transparent;color:var(--ink);border:1px solid var(--line)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.th{position:relative;width:96px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
+.th img{width:100%;height:72px;object-fit:cover;display:block}
+.th .pdf{height:72px;display:grid;place-items:center;color:var(--mute)}
+.th .b{display:flex}
+.th .b button{flex:1;padding:4px;border-radius:0;font-size:.85rem}
+.field{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.field:last-child{border:0}
+.field small{color:var(--mute);display:block}
+.field b{font-weight:500;word-break:break-word}
+.field button{padding:4px 10px;font-size:.85rem;align-self:center}
+.err{color:var(--warn);margin:8px 0 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:1.5rem;color:var(--brand)}
+.hide{display:none}
+.hi{border-bottom:1px solid var(--line);padding:10px 0}
+.note{font-size:.85rem;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>স্মার্ট ডকুমেন্ট স্ক্যানার</h1>
+<p class="sub">এনআইডি ও জন্ম নিবন্ধনের ছবি থেকে তথ্য আলাদা করে সাজিয়ে দেয়।</p>
+
+<section id="login" class="card">
+  <label for="key"><b>Gemini API Key</b></label>
+  <input id="key" type="password" autocomplete="off" placeholder="এখানে Key পেস্ট করুন">
+  <div class="row" style="margin-top:10px"><button id="go">যাচাই করে ঢুকুন</button></div>
+  <p id="lerr" class="err"></p>
+  <p class="note">Key না থাকলে aistudio.google.com/api-keys থেকে বিনামূল্যে নিন। Key শুধু আপনার ব্রাউজারে থাকে এবং Google-এর সার্ভারে সরাসরি যায়।</p>
+</section>
+
+<main id="app" class="hide">
+  <div class="tabs" role="tablist">
+    <button id="t1" class="on">স্ক্যান</button>
+    <button id="t2">হিস্ট্রি ও পরিসংখ্যান</button>
+  </div>
+
+  <div id="p1">
+    <div class="card">
+      <label for="type"><b>ডকুমেন্টের ধরন</b></label>
+      <select id="type">
+        <option value="auto">নিজে শনাক্ত করুক</option>
+        <option value="এনআইডি">এনআইডি কার্ড</option>
+        <option value="জন্ম নিবন্ধন">জন্ম নিবন্ধন</option>
+      </select>
+      <div class="row" style="margin-top:12px">
+        <button id="pick">ছবি / PDF দিন</button>
+        <button id="cam" class="ghost">ক্যামেরা</button>
+        <button id="clr" class="ghost">মুছুন</button>
+      </div>
+      <input id="f" type="file" accept="image/*,application/pdf" multiple class="hide">
+      <input id="fc" type="file" accept="image/*" capture="environment" class="hide">
+      <div id="thumbs" class="thumbs"></div>
+      <button id="scan" disabled>স্ক্যান করুন</button>
+      <p id="serr" class="err" role="alert"></p>
+    </div>
+    <div id="out"></div>
+  </div>
+
+  <div id="p2" class="hide">
+    <div class="card"><div class="stats">
+      <div><b id="s1">0</b>মোট স্ক্যান</div><div><b id="s2">0</b>সফল</div><div><b id="s3">0</b>ব্যর্থ</div>
+    </div></div>
+    <div class="card">
+      <div class="row"><input id="q" type="text" placeholder="নাম বা নম্বর দিয়ে খুঁজুন" style="flex:1"><button id="wipe" class="ghost">সব মুছুন</button></div>
+      <div id="hist"></div>
+    </div>
+  </div>
+  <button id="out2" class="ghost">Key পরিবর্তন / লগআউট</button>
+</main>
+</div>
+
+<script>
+const MODEL="gemini-flash-latest";
+const API="https://generativelanguage.googleapis.com/v1beta/";
+const $=id=>document.getElementById(id);
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const FIELDS=[["doc_type","ডকুমেন্টের ধরন"],["name_bn","নাম (বাংলা)"],["name_en","নাম (ইংরেজি)"],["father","পিতার নাম"],["mother","মাতার নাম"],["dob","জন্ম তারিখ"],["nid_no","এনআইডি নম্বর"],["birth_reg","জন্ম নিবন্ধন নম্বর"],["address","ঠিকানা"],["blood","রক্তের গ্রুপ"]];
+let key=LS.get("gk",""),files=[],stats=LS.get("gs",{t:0,ok:0,bad:0});
+
+function show(ok){$("login").classList.toggle("hide",ok);$("app").classList.toggle("hide",!ok);if(ok)renderHist()}
+async function verify(k){const r=await fetch(API+"models?key="+encodeURIComponent(k));return r.ok}
+$("go").onclick=async()=>{
+  const k=$("key").value.trim();$("lerr").textContent="";
+  if(!k){$("lerr").textContent="Key দিন।";return}
+  $("go").disabled=true;
+  try{if(await verify(k)){key=k;LS.set("gk",k);$("key").value="";show(true)}else $("lerr").textContent="Key ঠিক নয়। আবার কপি করে পেস্ট করুন।"}
+  catch{$("lerr").textContent="ইন্টারনেট সংযোগ পরীক্ষা করুন।"}
+  $("go").disabled=false;
+};
+$("out2").onclick=()=>{localStorage.removeItem("gk");key="";show(false)};
+if(key)show(true);
+
+function tab(n){$("p1").classList.toggle("hide",n!=1);$("p2").classList.toggle("hide",n!=2);$("t1").classList.toggle("on",n==1);$("t2").classList.toggle("on",n==2);$("t1").setAttribute("aria-selected",n==1);$("t2").setAttribute("aria-selected",n==2);if(n==2)renderHist()}
+$("t1").onclick=()=>tab(1);$("t2").onclick=()=>tab(2);
+
+$("pick").onclick=()=>$("f").click();
+$("cam").onclick=()=>$("fc").click();
+$("f").onchange=$("fc").onchange=async e=>{
+  for(const f of e.target.files)await addFile(f);
+  e.target.value="";drawThumbs();
+};
+$("clr").onclick=()=>{files=[];drawThumbs();$("out").innerHTML="";$("serr").textContent=""};
+
+function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src})}
+function toDataURL(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)})}
+// ছবি ছোট করে JPEG বানায়, rot = ৯০° এর গুণিতক
+async function render(src,rot){
+  const im=await loadImg(src),M=1800,s=Math.min(1,M/Math.max(im.width,im.height));
+  const w=Math.round(im.width*s),h=Math.round(im.height*s),sw=rot%180!==0;
+  const c=document.createElement("canvas");c.width=sw?h:w;c.height=sw?w:h;
+  const x=c.getContext("2d");x.translate(c.width/2,c.height/2);x.rotate(rot*Math.PI/180);x.drawImage(im,-w/2,-h/2,w,h);
+  return c.toDataURL("image/jpeg",.9);
+}
+async function addFile(f){
+  const src=await toDataURL(f);
+  if(f.type==="application/pdf")files.push({pdf:true,name:f.name,url:src});
+  else files.push({pdf:false,name:f.name,orig:src,rot:0,url:await render(src,0)});
+}
+function drawThumbs(){
+  const t=$("thumbs");t.innerHTML="";
+  files.forEach((f,i)=>{
+    const d=document.createElement("div");d.className="th";
+    if(f.pdf){const p=document.createElement("div");p.className="pdf";p.textContent="PDF";d.append(p)}
+    else{const im=document.createElement("img");im.src=f.url;im.alt=f.name;d.append(im)}
+    const b=document.createElement("div");b.className="b";
+    if(!f.pdf){const r=document.createElement("button");r.textContent="↻";r.title="৯০° ঘোরান";r.onclick=async()=>{f.rot=(f.rot+90)%360;f.url=await render(f.orig,f.rot);drawThumbs()};b.append(r)}
+    const x=document.createElement("button");x.textContent="✕";x.title="বাদ দিন";x.className="ghost";x.onclick=()=>{files.splice(i,1);drawThumbs()};b.append(x);
+    d.append(b);t.append(d);
+  });
+  $("scan").disabled=!files.length;
+}
+
+function prompt_(type){
+  return `তুমি বাংলাদেশের সরকারি ডকুমেন্ট পড়ায় দক্ষ। ছবিতে ${type==="auto"?"এনআইডি কার্ড বা জন্ম নিবন্ধন সনদ":type} আছে। ছবিতে যত জনের ডকুমেন্ট আছে প্রত্যেকের তথ্য আলাদা অবজেক্টে দাও। যা ছবিতে স্পষ্ট দেখা যায় না তার মান ফাঁকা স্ট্রিং রাখো, অনুমান করো না। বাংলা সংখ্যা যেমন আছে তেমনই রাখো। doc_type এ "এনআইডি" বা "জন্ম নিবন্ধন" বা "অন্যান্য" লেখো। শুধু JSON অ্যারে ফেরত দাও।`;
+}
+const schema={type:"ARRAY",items:{type:"OBJECT",properties:Object.fromEntries(FIELDS.map(([k])=>[k,{type:"STRING"}]))}};
+
+async function scanOne(f){
+  const [head,data]=f.url.split(",");const mime=head.match(/:(.*?);/)[1];
+  const body={contents:[{parts:[{text:prompt_($("type").value)},{inline_data:{mime_type:mime,data}}]}],
+    generationConfig:{responseMimeType:"application/json",responseSchema:schema,temperature:0}};
+  const r=await fetch(API+"models/"+MODEL+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(r.status===429?"ফ্রি সীমা শেষ। কিছুক্ষণ পর আবার চেষ্টা করুন।":(e.error&&e.error.message)||"স্ক্যান ব্যর্থ হয়েছে")}
+  const j=await r.json();const txt=j.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||"[]";
+  const arr=JSON.parse(txt.replace(/```json|```/g,"").trim());
+  return Array.isArray(arr)?arr:[arr];
+}
+
+$("scan").onclick=async()=>{
+  $("serr").textContent="";$("out").innerHTML="";$("scan").disabled=true;$("scan").textContent="স্ক্যান চলছে...";
+  const all=[];
+  for(let i=0;i<files.length;i++){
+    stats.t++;
+    try{const p=await scanOne(files[i]);if(!p.length)throw new Error("কোনো তথ্য পাওয়া যায়নি");all.push(...p);stats.ok++}
+    catch(e){stats.bad++;$("serr").textContent=(files[i].name||"ফাইল")+": "+e.message}
+  }
+  LS.set("gs",stats);
+  if(all.length){
+    const h=LS.get("gh",[]);const now=Date.now();
+    all.forEach(p=>h.unshift({t:now,p}));LS.set("gh",h.slice(0,200));
+    renderResults(all);
+  }
+  $("scan").textContent="স্ক্যান করুন";$("scan").disabled=!files.length;
+};
+
+async function copy(text,btn){
+  try{await navigator.clipboard.writeText(text)}catch{const a=document.createElement("textarea");a.value=text;document.body.append(a);a.select();document.execCommand("copy");a.remove()}
+  const o=btn.textContent;btn.textContent="কপি হয়েছে";setTimeout(()=>btn.textContent=o,1200);
+}
+function personCard(p,idx){
+  const c=document.createElement("div");c.className="card";
+  const h=document.createElement("b");h.textContent=(idx!=null?(idx+1)+". ":"")+(p.name_bn||p.name_en||"নামহীন");c.append(h);
+  FIELDS.forEach(([k,l])=>{
+    if(!p[k])return;
+    const r=document.createElement("div");r.className="field";
+    const L=document.createElement("div");const s=document.createElement("small");s.textContent=l;const v=document.createElement("b");v.textContent=p[k];L.append(s,v);
+    const b=document.createElement("button");b.className="ghost";b.textContent="কপি";b.onclick=()=>copy(p[k],b);
+    r.append(L,b);c.append(r);
+  });
+  const all=document.createElement("button");all.style.marginTop="10px";all.textContent="সব তথ্য কপি";
+  all.onclick=()=>copy(FIELDS.filter(([k])=>p[k]).map(([k,l])=>l+": "+p[k]).join("\n"),all);
+  c.append(all);return c;
+}
+function renderResults(list){
+  const o=$("out");o.innerHTML="";
+  if(list.length>1){const t=document.createElement("p");t.innerHTML="";t.textContent=list.length+" জনের তথ্য পাওয়া গেছে";o.append(t)}
+  list.forEach((p,i)=>o.append(personCard(p,list.length>1?i:null)));
+}
+
+function renderHist(){
+  $("s1").textContent=stats.t;$("s2").textContent=stats.ok;$("s3").textContent=stats.bad;
+  const q=$("q").value.trim().toLowerCase(),box=$("hist");box.innerHTML="";
+  const h=LS.get("gh",[]).filter(x=>!q||Object.values(x.p).join(" ").toLowerCase().includes(q));
+  if(!h.length){const e=document.createElement("p");e.className="note";e.textContent="কোনো স্ক্যান নেই। স্ক্যান ট্যাবে গিয়ে ছবি দিন।";box.append(e);return}
+  h.forEach(x=>{
+    const d=document.createElement("div");d.className="hi";
+    const t=document.createElement("b");t.textContent=(x.p.name_bn||x.p.name_en||"নামহীন")+" — "+(x.p.doc_type||"");
+    const s=document.createElement("small");s.className="note";s.textContent=" "+new Date(x.t).toLocaleString("bn-BD");
+    const b=document.createElement("button");b.className="ghost";b.style.marginLeft="8px";b.textContent="খুলুন";
+    b.onclick=()=>{tab(1);renderResults([x.p]);window.scrollTo(0,0)};
+    d.append(t,s,b);box.append(d);
+  });
+}
+$("q").oninput=renderHist;
+$("wipe").onclick=()=>{if(confirm("সব হিস্ট্রি ও পরিসংখ্যান মুছে যাবে। নিশ্চিত?")){localStorage.removeItem("gh");stats={t:0,ok:0,bad:0};LS.set("gs",stats);renderHist()}};
+</script>
+</body>
+</html>
